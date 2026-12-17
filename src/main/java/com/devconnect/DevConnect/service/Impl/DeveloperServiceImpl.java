@@ -1,94 +1,139 @@
 package com.devconnect.DevConnect.service.Impl;
 
+import com.devconnect.DevConnect.dto.developer.CreateDeveloperRequestDTO;
+import com.devconnect.DevConnect.dto.developer.DeveloperResponseDTO;
+import com.devconnect.DevConnect.dto.developer.PatchDeveloperRequestDTO;
+import com.devconnect.DevConnect.dto.developer.UpdateDeveloperRequestDTO;
 import com.devconnect.DevConnect.model.Developer;
+import com.devconnect.DevConnect.repository.DeveloperRepository;
 import com.devconnect.DevConnect.service.DeveloperService;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.Optional;
 
 @Service
+@Transactional
 public class DeveloperServiceImpl implements DeveloperService {
 
-    // ─── In-Memory Storage ────────────────────────────────────────
-    // ConcurrentHashMap is thread-safe — safe for concurrent requests
-    // AtomicLong is thread-safe for ID generation
-    // WARNING: All data is lost when the server restarts!
-    private final Map<Long, Developer> developerStore = new ConcurrentHashMap<>();
-    private final AtomicLong counter = new AtomicLong(1);
+    private final DeveloperRepository developerRepository;
+    private final SkillResolver skillResolver;
 
-    @Override
-    public List<Developer> getAllDevelopers() {
-        return new ArrayList<>(developerStore.values());
+    public DeveloperServiceImpl(DeveloperRepository developerRepository, SkillResolver skillResolver) {
+        this.developerRepository = developerRepository;
+        this.skillResolver = skillResolver;
     }
 
     @Override
-    public Developer getDeveloperById(Long developerId) {
-        if (!developerStore.containsKey(developerId)) {
-            return new Developer();
-        }
-
-        return developerStore.get(developerId);
-
+    @Transactional(readOnly = true)
+    public List<DeveloperResponseDTO> getAllDevelopers() {
+        return developerRepository.findAll().stream()
+                .map(DeveloperResponseDTO::from)
+                .toList();
     }
 
     @Override
-    public List<Developer> getDevelopersBySkill(String skill) {
-
-        List<Developer> developersWithSkill = new ArrayList<>();
-
-        for(Developer developer : developerStore.values()) {
-            if(developer.getSkills().contains(skill)) {
-                developersWithSkill.add(developer);
-            }
-        }
-        return developersWithSkill;
-
+    @Transactional(readOnly = true)
+    public Optional<DeveloperResponseDTO> getDeveloperById(Long developerId) {
+        return developerRepository.findById(developerId)
+                .map(DeveloperResponseDTO::from);
     }
 
     @Override
-    public Developer createDeveloper(Developer newDeveloper) {
+    @Transactional(readOnly = true)
+    public List<DeveloperResponseDTO> getDevelopersBySkill(String skill) {
+        return developerRepository.getDeveloperBySkill(skill).stream()
+                .map(DeveloperResponseDTO::from)
+                .toList();
+    }
 
-        if (getDeveloperByEmail(newDeveloper.getEmail()) != null ||
-        getDeveloperByPhone(newDeveloper.getPhoneNumber()) != null) {
+    @Override
+    public DeveloperResponseDTO createDeveloper(CreateDeveloperRequestDTO dto) {
+        if (developerRepository.existsByEmailOrPhoneNumber(dto.getEmail(), dto.getPhoneNumber())) {
             return null;
         }
 
-        newDeveloper.setDeveloperId(counter.getAndIncrement());
-        if(newDeveloper.getDeveloperId() > 3) {
-            newDeveloper.addSkill("React");
-            newDeveloper.addSkill("Java");
-        }
-        newDeveloper.addSkill("JavaScript");
-        newDeveloper.addSkill("Python");
-        newDeveloper.addSkill("Numpy");
-        developerStore.put(newDeveloper.getDeveloperId(), newDeveloper);
+        Developer newDeveloper = new Developer();
+        newDeveloper.setName(dto.getName());
+        newDeveloper.setEmail(dto.getEmail());
+        newDeveloper.setPhoneNumber(dto.getPhoneNumber());
+        newDeveloper.setBio(dto.getBio());
+        newDeveloper.setLinkedInURL(dto.getLinkedInURL());
+        newDeveloper.setGitHubURL(dto.getGitHubURL());
+        newDeveloper.setSkills(skillResolver.resolveByNames(dto.getSkills()));
 
-
-        return newDeveloper;
+        Developer savedDeveloper = developerRepository.save(newDeveloper);
+        return DeveloperResponseDTO.from(savedDeveloper);
     }
 
     @Override
-    public Developer getDeveloperByEmail(String email) {
-        for (Developer developer : developerStore.values()) {
-            if(developer.getEmail().equals(email)) {
-                return developer;
-            }
+    public Optional<DeveloperResponseDTO> replaceDeveloper(Long developerId, UpdateDeveloperRequestDTO dto) {
+        Optional<Developer> existingOpt = developerRepository.findById(developerId);
+        if (existingOpt.isEmpty()) {
+            return Optional.empty();
         }
-        return null;
+
+        checkUniqueConflicts(developerId, dto.getEmail(), dto.getPhoneNumber());
+
+        Developer existing = existingOpt.get();
+        existing.setName(dto.getName());
+        existing.setEmail(dto.getEmail());
+        existing.setPhoneNumber(dto.getPhoneNumber());
+        existing.setBio(dto.getBio());
+        existing.setLinkedInURL(dto.getLinkedInURL());
+        existing.setGitHubURL(dto.getGitHubURL());
+        existing.setSkills(skillResolver.resolveByNames(dto.getSkills()));
+
+        Developer saved = developerRepository.save(existing);
+        return Optional.of(DeveloperResponseDTO.from(saved));
     }
 
     @Override
-    public Developer getDeveloperByPhone(String phoneNo) {
-        for (Developer developer : developerStore.values()) {
-            if(developer.getPhoneNumber().equals(phoneNo)) {
-                return developer;
-            }
+    public Optional<DeveloperResponseDTO> updateDeveloper(Long developerId, PatchDeveloperRequestDTO dto) {
+        Optional<Developer> existingOpt = developerRepository.findById(developerId);
+        if (existingOpt.isEmpty()) {
+            return Optional.empty();
         }
-        return null;
+
+        Developer existing = existingOpt.get();
+
+        String nextEmail = dto.isEmailProvided() && dto.getEmail() != null ? dto.getEmail() : existing.getEmail();
+        String nextPhone = dto.isPhoneNumberProvided() && dto.getPhoneNumber() != null ? dto.getPhoneNumber() : existing.getPhoneNumber();
+        checkUniqueConflicts(developerId, nextEmail, nextPhone);
+
+        if (dto.isNameProvided() && dto.getName() != null && !dto.getName().isBlank()) {
+            existing.setName(dto.getName());
+        }
+        if (dto.isEmailProvided() && dto.getEmail() != null && !dto.getEmail().isBlank()) {
+            existing.setEmail(dto.getEmail());
+        }
+        if (dto.isPhoneNumberProvided() && dto.getPhoneNumber() != null && !dto.getPhoneNumber().isBlank()) {
+            existing.setPhoneNumber(dto.getPhoneNumber());
+        }
+        if (dto.isBioProvided() && dto.getBio() != null && !dto.getBio().isBlank()) {
+            existing.setBio(dto.getBio());
+        }
+        if (dto.isLinkedInURLProvided()) {
+            existing.setLinkedInURL(dto.getLinkedInURL());
+        }
+        if (dto.isGitHubURLProvided()) {
+            existing.setGitHubURL(dto.getGitHubURL());
+        }
+        if (dto.isSkillsProvided()) {
+            existing.setSkills(skillResolver.resolveByNames(dto.getSkills()));
+        }
+
+        Developer saved = developerRepository.save(existing);
+        return Optional.of(DeveloperResponseDTO.from(saved));
     }
 
+    private void checkUniqueConflicts(Long developerId, String email, String phoneNumber) {
+        if (developerRepository.existsByEmailAndDeveloperIdNot(email, developerId)
+                || developerRepository.existsByPhoneNumberAndDeveloperIdNot(phoneNumber, developerId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email or phone number already in use");
+        }
+    }
 }

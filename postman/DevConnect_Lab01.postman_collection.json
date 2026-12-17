@@ -1,0 +1,124 @@
+{
+  "info": {
+    "name": "DevConnect Lab 01 API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080/api/v1" },
+    { "key": "developerId", "value": "1" },
+    { "key": "memberDeveloperId", "value": "2" },
+    { "key": "projectId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "Developers",
+      "item": [
+        {
+          "name": "Create Developer",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/developers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Alice\",\n  \"email\": \"alice@example.com\",\n  \"phoneNumber\": \"+919876543210\",\n  \"bio\": \"Backend Java developer\",\n  \"skills\": [\"Java\", \"Spring Boot\"],\n  \"linkedInURL\": \"https://linkedin.com/in/alice\",\n  \"gitHubURL\": \"https://github.com/alice\"\n}"
+            }
+          }
+        },
+        {
+          "name": "List Developers",
+          "request": { "method": "GET", "url": "{{baseUrl}}/developers" }
+        },
+        {
+          "name": "Get Developer By ID",
+          "request": { "method": "GET", "url": "{{baseUrl}}/developers/{{developerId}}" }
+        },
+        {
+          "name": "Search Developers By Skill",
+          "request": { "method": "GET", "url": "{{baseUrl}}/developers/search?skill=java" }
+        },
+        {
+          "name": "Full Update Developer (PUT)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/developers/{{developerId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Alice Updated\",\n  \"email\": \"alice@example.com\",\n  \"phoneNumber\": \"+919876543210\",\n  \"bio\": \"Senior Backend Developer\",\n  \"skills\": [\"Java\", \"PostgreSQL\"],\n  \"linkedInURL\": \"https://linkedin.com/in/alice-updated\",\n  \"gitHubURL\": \"https://github.com/alice-updated\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Partial Update Developer (PATCH)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/developers/{{developerId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bio\": \"Staff Backend Developer\",\n  \"linkedInURL\": null\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Projects",
+      "item": [
+        {
+          "name": "Create Project",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/projects",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"projectTitle\": \"DevConnect API\",\n  \"description\": \"Developer networking platform\",\n  \"techStack\": [\"Spring Boot\", \"PostgreSQL\"],\n  \"ownerId\": {{developerId}},\n  \"githubUrl\": \"https://github.com/devconnect/api\",\n  \"members\": [\n    { \"developerId\": {{memberDeveloperId}}, \"role\": \"CONTRIBUTOR\" }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "List Projects",
+          "request": { "method": "GET", "url": "{{baseUrl}}/projects" }
+        },
+        {
+          "name": "Get Project By ID",
+          "request": { "method": "GET", "url": "{{baseUrl}}/projects/{{projectId}}" }
+        },
+        {
+          "name": "Search Projects By Skill",
+          "request": { "method": "GET", "url": "{{baseUrl}}/projects/search?skill=postgresql" }
+        },
+        {
+          "name": "Get Projects By Developer ID",
+          "request": { "method": "GET", "url": "{{baseUrl}}/projects/developers/{{developerId}}" }
+        },
+        {
+          "name": "Full Update Project (PUT)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/projects/{{projectId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"projectTitle\": \"DevConnect API v2\",\n  \"description\": \"Updated description\",\n  \"techStack\": [\"Java\", \"Spring Boot\"],\n  \"ownerId\": {{developerId}},\n  \"githubUrl\": \"https://github.com/devconnect/api-v2\",\n  \"members\": [\n    { \"developerId\": {{memberDeveloperId}}, \"role\": \"ADMIN\" }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Partial Update Project (PATCH)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/projects/{{projectId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Patched description\",\n  \"githubUrl\": null\n}"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
